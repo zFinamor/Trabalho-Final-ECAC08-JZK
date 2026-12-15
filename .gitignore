@@ -8,3 +8,12 @@ Diagnosis/
 # Arquivos temporarios do Elipse E3
 *.bak
 *.tmp
+
+# Arquivos auxiliares do LaTeX
+*.aux
+*.log
+*.toc
+*.out
+*.synctex.gz
+*.fls
+*.fdb_latexmk

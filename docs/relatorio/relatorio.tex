@@ -1,0 +1,630 @@
+\documentclass[12pt,a4paper]{article}
+
+% ---------------------------------------------------------------- pacotes
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazilian]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,top=3cm,bottom=2cm,left=3cm,right=2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx,multirow}
+\usepackage{array}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc}
+\usepackage{indentfirst}
+\usepackage{setspace}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\onehalfspacing
+\setlength{\parindent}{1.25cm}
+\captionsetup{font=small,labelfont=bf}
+\setlist{itemsep=2pt,topsep=4pt}
+
+% ---------------------------------------------------------------- listagens ST
+\definecolor{kw}{RGB}{0,70,140}
+\definecolor{cm}{RGB}{0,120,60}
+\lstdefinelanguage{ST}{
+  morekeywords={PROGRAM,END_PROGRAM,IF,THEN,ELSIF,ELSE,END_IF,AND,OR,NOT,
+    FUNCTION_BLOCK,END_FUNCTION_BLOCK,VAR,END_VAR,VAR_INPUT,VAR_OUTPUT,
+    VAR_CONSTANT,TRUE,FALSE,RETURN,REAL,BOOL,INT,DWORD,USINT},
+  sensitive=true,
+  morecomment=[s]{(*}{*)},
+}
+\lstset{
+  language=ST,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{kw}\bfseries,
+  commentstyle=\color{cm}\itshape,
+  frame=single, rulecolor=\color{black!30},
+  backgroundcolor=\color{black!3},
+  numbers=left, numberstyle=\tiny\color{black!50},
+  xleftmargin=1.5em, framexleftmargin=1.5em,
+  breaklines=true, columns=fullflexible, tabsize=2,
+  literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+           {ã}{{\~a}}1 {õ}{{\~o}}1 {ç}{{\c{c}}}1 {ê}{{\^e}}1 {°}{{$^\circ$}}1,
+}
+\renewcommand{\lstlistingname}{Código}
+
+\newcommand{\degC}{\ensuremath{^\circ}C}
+
+% ================================================================ documento
+\begin{document}
+
+% ---------------------------------------------------------------- capa
+\begin{titlepage}
+  \centering
+  {\large\textbf{UNIVERSIDADE FEDERAL DE ITAJUBÁ}}\\[2pt]
+  {\large ECAC08 -- Práticas de Controle Industrial}\\
+  \vspace{4.5cm}
+  {\Large\textbf{Sistema de Controle e Supervisão de Nível e\\[4pt]
+  Temperatura da Planta Didática do LCPIC}}\\[1.2cm]
+  {\large Relatório do Trabalho Final}\\
+  \vspace{3.5cm}
+  {\large\textbf{Equipe:}}\\[4pt]
+  {\large João Vitor Cruz}\\
+  {\large Kevin Monfredini}\\
+  {\large Zaqueu Finamore}\\
+  \vfill
+  {\large Itajubá -- MG}\\
+  {\large Dezembro de 2026}
+\end{titlepage}
+
+% ---------------------------------------------------------------- sumário
+\tableofcontents
+\newpage
+
+% ================================================================ 1
+\section{Introdução}
+
+O objetivo do trabalho é elaborar o sistema de controle e supervisão do sistema de nível e
+temperatura da planta do Laboratório de Controle de Processos Industriais (LCPIC). O sistema deve
+controlar o nível e a temperatura da água por controladores PID e garantir um conjunto de condições
+de segurança, além de disponibilizar uma interface de supervisão para o operador.
+
+\subsection{Requisitos de controle e segurança}
+
+A Tabela~\ref{tab:requisitos} resume as condições de segurança exigidas e a variável do programa
+do CLP responsável por cada uma.
+
+\begin{table}[H]
+  \centering
+  \caption{Condições de segurança da proposta e sua implementação.}
+  \label{tab:requisitos}
+  \begin{tabularx}{\linewidth}{c X l}
+    \toprule
+    \# & Requisito & Variável no CLP \\
+    \midrule
+    S1 & O controle de temperatura só pode ocorrer com nível acima de 12~cm & \texttt{permNivelTemp} \\
+    S2 & Temperatura máxima de 50~\degC & \texttt{tempAlta} \\
+    S3 & Nível acima de 25~cm desliga a bomba & \texttt{nivelAlto} \\
+    S4 & Emergência desliga todo o processo e gera alarme no supervisório & \texttt{emergencia} \\
+    S5 & Aquecimento só com a bomba desligada & \texttt{NOT bombaAtiva} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Requisitos do supervisório}
+
+\begin{itemize}
+  \item Implementação no Elipse E3, com uma tela independente para cada malha de controle;
+  \item ligar e desligar os sistemas de controle e alterar os set points;
+  \item visualizar o comportamento das variáveis controladas;
+  \item indicar os alarmes do sistema.
+\end{itemize}
+
+% ================================================================ 2
+\section{Descrição da planta}
+
+A planta é composta por um tanque com resistência de aquecimento, alimentado por uma bomba
+acionada por inversor de frequência a partir de um reservatório inferior. A saída do tanque retorna
+ao reservatório por uma válvula manual, formando um circuito fechado; a abertura dessa válvula
+define a vazão de saída e atua como perturbação da malha de nível.
+
+O quadro de comando QC-002 contém o CLP, a fonte, os cartões de I/O, a chave estática (conversor
+a tiristor Therma TH6200) que aciona a resistência, o contator geral e os elementos de operação
+local: chave Liga/Desliga, botão de emergência e sinaleiros de \emph{Planta ligada} e
+\emph{Inversor ligado}.
+
+\subsection{Hardware de controle}
+
+O controlador é um CLP B\&R X20CP0483 (endereço IP 10.0.0.3) com fonte X20PS9600 e três módulos
+mistos X20CM8281, chamados de cartões 1, 2 e 3 (Figura~\ref{fig:hardware}).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=4.5cm]{figuras/hardware.png}
+  \caption{Rack do CLP na configuração de hardware do Automation Studio: fonte, CPU X20CP0483 e cartões X20CM8281.}
+  \label{fig:hardware}
+\end{figure}
+
+\subsection{Entradas e saídas}
+
+A Tabela~\ref{tab:io} apresenta o mapeamento de I/O definido pela proposta. O contato do contator
+geral e o sensor de fluxo foram mapeados, mas não participam da lógica de controle.
+
+\begin{table}[H]
+  \centering
+  \caption{Mapeamento de entradas e saídas.}
+  \label{tab:io}
+  \small
+  \begin{tabularx}{\linewidth}{l l X l}
+    \toprule
+    Cartão & Canal & Sinal & Variável \\
+    \midrule
+    \multirow{4}{*}{1 -- Temperatura}
+      & DI1 & Contato do contator geral & \texttt{gDI\_ContatorGeral} \\
+      & DI2 & Botão de emergência & \texttt{gDI\_Emergencia} \\
+      & AI1 & Temperatura da água (4--20~mA) & \texttt{gAI\_Temperatura} \\
+      & AO1 & Chave estática (0--20~mA) & \texttt{gAO\_ChaveEstatica} \\
+    \midrule
+    \multirow{3}{*}{2 -- Nível}
+      & DO1 & Habilita inversor & \texttt{gDO\_HabilitaInversor} \\
+      & AI1 & Sensor de nível (4--20~mA) & \texttt{gAI\_Nivel} \\
+      & AO1 & Comando do inversor (0--10~V) & \texttt{gAO\_Inversor} \\
+    \midrule
+    3 -- Fluxo & AI1 & Sensor de fluxo (4--20~mA) & \texttt{gAI\_Fluxo} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+% ================================================================ 3
+\section{Modelagem dos processos}
+
+Os modelos dos dois processos foram fornecidos pelo professor e são de primeira ordem, sem tempo
+morto:
+\begin{equation}
+  G(s) = \frac{K}{\tau s + 1}
+\end{equation}
+
+\begin{table}[H]
+  \centering
+  \caption{Parâmetros dos modelos da planta.}
+  \label{tab:modelos}
+  \small
+  \begin{tabular}{l l l c c}
+    \toprule
+    Processo & Entrada & Saída & $K$ & $\tau$ \\
+    \midrule
+    Nível & Tensão no inversor (0--10~V) & Nível [cm] & 2,549~cm/V & 151~s \\
+    Temperatura & Corrente na chave (0--20~mA) & Temperatura [\degC] & 19,56~\degC/mA & 6173~s \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{equation}
+  G_N(s) = \frac{2{,}549}{151\,s + 1} \qquad\qquad
+  G_T(s) = \frac{19{,}56}{6173\,s + 1}
+\end{equation}
+
+O processo de temperatura é muito lento ($\tau \approx 1$~h~43~min) e tem ganho elevado: com 20~mA
+o modelo levaria a água cerca de 390~\degC\ acima da temperatura inicial. Assim, o atuador trabalha
+saturado no início de cada degrau, e o limite de 50~\degC\ precisa ser garantido por intertravamento.
+No processo de nível, 10~V levariam o nível a cerca de 25,5~cm em regime, valor próximo do limite
+de segurança de 25~cm.
+
+% ================================================================ 4
+\section{Calibração dos sensores}
+
+Os sensores de nível e temperatura chegam ao CLP como valores brutos inteiros (0 a 32767, canal
+configurado em 4--20~mA). A conversão para unidade de engenharia é linear,
+\begin{equation}
+  y = A \cdot x_{\text{bruto}} + B,
+\end{equation}
+com os coeficientes da Tabela~\ref{tab:calibracao}, obtidos a partir dos dados de calibração do
+laboratório (Figura~\ref{fig:calibracao}).
+
+\begin{table}[H]
+  \centering
+  \caption{Coeficientes de conversão dos sensores.}
+  \label{tab:calibracao}
+  \begin{tabular}{l c c l}
+    \toprule
+    Sensor & $A$ & $B$ & Faixa dos dados \\
+    \midrule
+    Nível & $8{,}93\times10^{-4}$~cm/contagem & 0,183~cm & 0 a 29~cm \\
+    Temperatura & $5{,}03\times10^{-3}$~\degC/contagem & $-15{,}2$~\degC & 25 a 42~\degC \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{figuras/calibracao.pdf}
+  \caption{Dados de calibração e retas de conversão: nível (esquerda) e temperatura (direita).}
+  \label{fig:calibracao}
+\end{figure}
+
+Para o nível, a reta representa os 30 pontos com erro máximo de cerca de 0,6~cm, concentrado
+próximo ao fundo do tanque; valores negativos são limitados a 0~cm. Para a temperatura, a reta foi
+ajustada aos pontos de 32 a 42~\degC, onde o erro fica abaixo de 0,5~\degC; entre 25 e 30~\degC\ o
+erro chega a 4,7~\degC. Um ajuste de segundo grau foi descartado porque, extrapolado acima de
+42~\degC, a curva decresce, o que seria perigoso justamente próximo ao limite de 50~\degC.
+
+% ================================================================ 5
+\section{Projeto dos controladores}
+
+\subsection{Estrutura de controle}
+
+As duas malhas seguem a estrutura da Figura~\ref{fig:malha}. Como os processos são de primeira
+ordem e sem tempo morto, foi escolhido o controlador \textbf{PI}: a ação proporcional define a
+velocidade da resposta e a ação integral elimina o erro em regime permanente, inclusive diante da
+perturbação imposta pela válvula manual e das perdas térmicas. A ação derivativa não foi utilizada
+($T_d = 0$), pois não traz ganho relevante para processos de primeira ordem e amplificaria o ruído
+das medições analógicas.
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[>=Stealth, node distance=1.4cm,
+      blk/.style={draw, rectangle, minimum height=1cm, minimum width=1.9cm, align=center},
+      sum/.style={draw, circle, inner sep=1.5pt}]
+    \node (in) {};
+    \node[sum, right=0.9cm of in] (s) {$\Sigma$};
+    \node[blk, right=1cm of s] (c) {PI\\$K_p,\ T_i$};
+    \node[blk, right=1.2cm of c] (sat) {Saturação\\0--100\,\%};
+    \node[blk, right=1.2cm of sat] (g) {Processo\\$\dfrac{K}{\tau s+1}$};
+    \node[right=1cm of g] (out) {};
+    \draw[->] (in) -- node[above]{SP} (s);
+    \draw[->] (s) -- node[above]{$e$} (c);
+    \draw[->] (c) -- node[above]{$u$} (sat);
+    \draw[->] (sat) -- (g);
+    \draw[->] (g) -- node[above]{PV} (out);
+    \draw[->] ($(g.east)!0.5!(out)$) -- ++(0,-1.4) -| node[pos=0.95,left]{$-$} (s);
+  \end{tikzpicture}
+  \caption{Estrutura das malhas de controle.}
+  \label{fig:malha}
+\end{figure}
+
+\subsection{Sintonia pelo método SIMC}
+
+Para um processo de primeira ordem sem atraso, as regras SIMC de Skogestad fornecem
+\begin{equation}
+  K_c = \frac{\tau}{K\,\tau_c}, \qquad T_i = \min(\tau,\ 4\,\tau_c),
+\end{equation}
+em que $\tau_c$ é a constante de tempo desejada em malha fechada. Foi adotado
+$\tau_c = \tau/5$: a malha fechada fica cerca de cinco vezes mais rápida que a malha aberta, sem
+sobressinal no caso nominal, preservando margem para os erros do modelo e para a saturação dos
+atuadores.
+
+Como a saída dos controladores é expressa em porcentagem (0--100\,\%), os ganhos dos modelos foram
+convertidos para \%. Na malha de nível, 0\,\% corresponde a 11000 contagens ($\approx 3{,}36$~V)
+e 100\,\% a 10~V (constante \texttt{AO\_BOMBA\_MIN}), com o objetivo de eliminar a zona morta em
+que a bomba não vence a coluna d'água. Na malha de temperatura, 0--100\,\% correspondem a
+0--20~mA. A Tabela~\ref{tab:sintonia} resume o cálculo.
+
+\begin{table}[H]
+  \centering
+  \caption{Parâmetros de sintonia (SIMC, $\tau_c = \tau/5$).}
+  \label{tab:sintonia}
+  \begin{tabular}{l c c c c c}
+    \toprule
+    Malha & 1\,\% do atuador & $K$ [unid./\%] & $\tau_c$ [s] & $K_p$ & $T_i$ [s] \\
+    \midrule
+    Nível & 0,0664~V & 0,169~cm/\% & 30,2 & 29,53~\%/cm & 120,8 \\
+    Temperatura & 0,2~mA & 3,912~\degC/\% & 1234,6 & 1,278~\%/\degC & 4938 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Desempenho esperado}
+
+O controlador implementado (PI discreto com $T_s = 0{,}1$~s, anti-windup e saturação) foi simulado
+com os modelos da planta. As Figuras~\ref{fig:simnivel} e~\ref{fig:simtemp} mostram as respostas a
+degraus de set point, e a Tabela~\ref{tab:desempenho} resume os resultados.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\linewidth]{figuras/sim_nivel.pdf}
+  \caption{Simulação da malha de nível: degrau de 0 para 15~cm.}
+  \label{fig:simnivel}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\linewidth]{figuras/sim_temperatura.pdf}
+  \caption{Simulação da malha de temperatura: degrau de 25 para 35~\degC.}
+  \label{fig:simtemp}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \caption{Desempenho simulado das malhas.}
+  \label{tab:desempenho}
+  \begin{tabular}{l c c}
+    \toprule
+    Ensaio & Tempo de acomodação (2\,\%) & Sobressinal \\
+    \midrule
+    Nível de 0 a 15~cm & $\approx 3{,}4$~min & $\approx 0$ \\
+    Temperatura de 25 a 35~\degC & $\approx 62$~min & $\approx 0{,}2$~\degC \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Na malha de nível, a saída satura em 100\,\% no início do degrau e o anti-windup evita
+sobressinal. Na malha de temperatura, o tempo de acomodação é limitado pela própria dinâmica do
+processo. A simulação também mostra uma consequência do mínimo de 3,36~V no inversor: pelo modelo,
+essa tensão sustenta um nível de cerca de 8,6~cm em regime, ou seja, a bomba continua bombeando
+mesmo com o controlador em 0\,\%, o que foi confirmado na planta (Seção~\ref{sec:comissionamento}).
+
+% ================================================================ 6
+\section{Implementação no CLP}
+
+O programa foi desenvolvido no B\&R Automation Studio em Texto Estruturado. As tarefas rodam na
+classe cíclica \#4, com período de 100~ms.
+
+\begin{table}[H]
+  \centering
+  \caption{Organização do software do CLP.}
+  \label{tab:tasks}
+  \begin{tabularx}{\linewidth}{l X}
+    \toprule
+    Elemento & Função \\
+    \midrule
+    Task \texttt{Controle} & Leitura dos sensores, intertravamentos, PI de nível e de temperatura,
+      estados e alarmes. \\
+    Task \texttt{SimPlanta} & Simulador da planta com os modelos do professor; atua somente no
+      simulador ARsim (\texttt{DiagCpuIsARsim()}), sem efeito no CLP real. \\
+    Biblioteca \texttt{LibPID} & Bloco \texttt{FB\_PID} e funções \texttt{BitGet}/\texttt{BitSet}. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Bloco FB\_PID}
+
+O controlador foi implementado na forma ISA (ideal):
+\begin{equation}
+  u(t) = K_p\left[e(t) + \frac{1}{T_i}\int_0^t e\,d\tau + T_d\,\frac{d(-PV)}{dt}\right]
+\end{equation}
+com integração de Euler, derivada sobre a medição com filtro (não utilizada neste projeto) e
+\textbf{anti-windup por integração condicional}: o integrador não avança quando a saída está
+saturada e o erro tende a aumentar a saturação. As entradas \texttt{Enable} e \texttt{Hold}
+permitem, respectivamente, zerar o controlador e congelar o integrador com a saída no mínimo
+quando um intertravamento bloqueia o atuador.
+
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}[caption={Integral com anti-windup no bloco FB\_PID.},label=lst:pid]
+IF NOT (((P + I + D) >= OutMax AND Error > 0.0) OR
+        ((P + I + D) <= OutMin AND Error < 0.0)) THEN
+	I := I + Kp * Ts / Ti * Error;
+END_IF
+I := LIMIT(OutMin, I, OutMax);
+Out := LIMIT(OutMin, P + I + D, OutMax);
+\end{lstlisting}
+\end{minipage}
+
+\subsection{Lógica da task Controle}
+
+A cada ciclo a task executa as etapas abaixo:
+\begin{enumerate}
+  \item converte os valores brutos em cm e \degC;
+  \item lê o botão de emergência; com emergência, zera os comandos de liga das duas malhas, de
+    modo que o operador precise religá-las pelo supervisório após liberar o botão;
+  \item lê os comandos de liga/desliga das malhas enviados pelo supervisório;
+  \item avalia as condições de segurança, todas com histerese (Tabela~\ref{tab:intertrav});
+  \item executa a malha de nível;
+  \item executa a malha de temperatura;
+  \item monta a palavra de estados e alarmes para o supervisório.
+\end{enumerate}
+
+\begin{table}[H]
+  \centering
+  \caption{Intertravamentos com histerese.}
+  \label{tab:intertrav}
+  \begin{tabular}{l c c}
+    \toprule
+    Condição & Atua & Libera \\
+    \midrule
+    Nível alto (desliga a bomba) & $> 25$~cm & $< 24$~cm \\
+    Temperatura alta (desliga o aquecimento) & $\ge 50$~\degC & $< 48$~\degC \\
+    Nível mínimo para aquecer & $\le 12$~cm (bloqueia) & $> 12{,}3$~cm \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+As condições de acionamento dos atuadores ficam concentradas em duas expressões
+(Código~\ref{lst:atuadores}). Como o aquecimento depende de \texttt{NOT bombaAtiva}, a bomba e a
+resistência nunca operam ao mesmo tempo.
+
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}[caption={Condições de acionamento dos atuadores.},label=lst:atuadores]
+bombaAtiva := malhaNivel AND NOT nivelAlto;
+aquecAtivo := malhaTemp AND permNivelTemp AND NOT tempAlta
+              AND NOT bombaAtiva;
+\end{lstlisting}
+\end{minipage}
+
+Os set points não são limitados no CLP de propósito, para que valores acima de 25~cm ou 50~\degC\
+permitam testar os intertravamentos.
+
+% ================================================================ 7
+\section{Comunicação entre CLP e supervisório}
+
+A comunicação utiliza o servidor OPC UA do próprio CLP, com acesso anônimo no endereço
+\texttt{opc.tcp://10.0.0.3:4840}, conforme a arquitetura da Figura~\ref{fig:arquitetura}.
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[>=Stealth,
+      box/.style={draw, rounded corners, minimum height=1.2cm, minimum width=3cm, align=center, font=\small}]
+    \node[box] (e3) {Elipse E3\\(cliente OPC UA)};
+    \node[box, right=4.2cm of e3] (clp) {CLP X20CP0483\\(servidor OPC UA)};
+    \node[box, below=1.3cm of clp] (io) {Cartões X20CM8281\\(I/O)};
+    \node[box, left=4.2cm of io] (pl) {Planta\\(sensores e atuadores)};
+    \draw[<->] (e3) -- node[above,font=\small]{Ethernet / OPC UA} node[below,font=\scriptsize]{10.0.0.3:4840} (clp);
+    \draw[<->] (clp) -- node[right,font=\small]{barramento X2X} (io);
+    \draw[<->] (io) -- node[above,font=\small]{sinais de campo} node[below,font=\scriptsize]{4--20 mA, 0--10 V, DI/DO} (pl);
+  \end{tikzpicture}
+  \caption{Arquitetura de comunicação.}
+  \label{fig:arquitetura}
+\end{figure}
+
+Para respeitar o limite de tags (o E3 em modo Demo aceita no máximo 20 tags), apenas uma variável é
+exposta: a estrutura \texttt{::Controle:OPC}, com 8 membros (Tabela~\ref{tab:opc}). Os sinais
+booleanos são empacotados em duas palavras de 32 bits, acessadas no E3 pelas propriedades
+\texttt{Bit00} a \texttt{Bit31} do UaTag (Tabela~\ref{tab:bits}).
+
+\begin{table}[H]
+  \centering
+  \caption{Variáveis expostas via OPC UA (\texttt{ns=6;s=::Controle:OPC.<membro>}).}
+  \label{tab:opc}
+  \small
+  \begin{tabularx}{\linewidth}{l l l X}
+    \toprule
+    Membro & Tipo & Sentido & Conteúdo \\
+    \midrule
+    \texttt{Sts\_Nivel} & REAL & CLP $\rightarrow$ E3 & Nível [cm] \\
+    \texttt{Sts\_Temperatura} & REAL & CLP $\rightarrow$ E3 & Temperatura [\degC] \\
+    \texttt{Sts\_MVNivel} & REAL & CLP $\rightarrow$ E3 & Saída do PI de nível [\%] \\
+    \texttt{Sts\_MVTemp} & REAL & CLP $\rightarrow$ E3 & Saída do PI de temperatura [\%] \\
+    \texttt{Sts\_Bits} & DWORD & CLP $\rightarrow$ E3 & Estados e alarmes \\
+    \texttt{Cmd\_Bits} & DWORD & E3 $\rightarrow$ CLP & Bit 0: liga nível; bit 1: liga temperatura \\
+    \texttt{Par\_SPNivel} & REAL & E3 $\rightarrow$ CLP & Set point de nível [cm] \\
+    \texttt{Par\_SPTemp} & REAL & E3 $\rightarrow$ CLP & Set point de temperatura [\degC] \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \caption{Mapa de bits de \texttt{Sts\_Bits}.}
+  \label{tab:bits}
+  \begin{tabular}{c l}
+    \toprule
+    Bit & Significado \\
+    \midrule
+    0 & Malha de nível ligada \\
+    1 & Malha de temperatura ligada \\
+    2 & Bomba ligada \\
+    3 & Aquecimento ligado \\
+    4 & Nível $> 12$~cm (permite aquecer) \\
+    5 & \textbf{Alarme:} botão de emergência acionado \\
+    6 & \textbf{Alarme:} nível $> 25$~cm, bomba desligada \\
+    7 & \textbf{Alarme:} temperatura $\ge 50$~\degC, aquecimento desligado \\
+    8 & \textbf{Alarme:} aquecimento bloqueado por nível $\le 12$~cm \\
+    9 & \textbf{Alarme:} aquecimento bloqueado por bomba ligada \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% ================================================================ 8
+\section{Sistema supervisório}
+
+O supervisório foi desenvolvido no Elipse E3 6.9 e acessa o CLP pelo driver OPC UA (objeto
+\texttt{CLP}, assinatura \texttt{Assinatura}). É composto por três telas:
+
+\begin{itemize}
+  \item \textbf{Visão geral:} navegação entre as telas, faixa de emergência e lista de alarmes;
+  \item \textbf{Malha de nível:} desenho do tanque (0 a 30~cm), liga/desliga da malha, set point,
+    nível atual, saída da bomba, indicadores dos limites de 12 e 25~cm, gráfico
+    \emph{Nível $\times$ Set point} e gráfico da saída da bomba;
+  \item \textbf{Malha de temperatura:} termômetro (0 a 60~\degC), liga/desliga da malha, set point,
+    temperatura atual, saída da resistência, indicadores de bloqueio (nível, bomba e 50~\degC),
+    gráfico \emph{Temperatura $\times$ Set point} e gráfico da saída da resistência.
+\end{itemize}
+
+Os alarmes são tratados pelo servidor de alarmes do E3, com fontes digitais associadas aos bits 5 a
+9 de \texttt{Sts\_Bits}: \texttt{AL\_Emergencia}, \texttt{AL\_NivelAlto}, \texttt{AL\_TempAlta},
+\texttt{AL\_NivelBaixoAquec} e \texttt{AL\_AquecBloqBomba}.
+
+% ================================================================ 9
+\section{Comissionamento}
+\label{sec:comissionamento}
+
+O projeto foi desenvolvido no Automation Studio 4.12 e testado inicialmente no simulador ARsim com
+a task \texttt{SimPlanta}. Os testes na planta foram realizados no computador do laboratório, que
+possui o Automation Studio 4.10, versão que se comunica corretamente com o CLP. A
+Tabela~\ref{tab:problemas} resume os problemas encontrados.
+
+\begin{table}[H]
+  \centering
+  \caption{Problemas encontrados no comissionamento.}
+  \label{tab:problemas}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.3cm} X X}
+    \toprule
+    Problema & Causa & Solução / ação \\
+    \midrule
+    Projeto não abria no AS 4.10 &
+      Projeto salvo pelo AS 4.12, com versões de hardware atualizadas &
+      Cabeçalho e versões dos módulos retornados aos da base 4.10; runtime B4.91 \\
+    Transferência iria para o simulador &
+      Parâmetro \texttt{Simulation = 1} na CPU, usado nos testes com ARsim &
+      Parâmetro removido \\
+    ``A connection via ANSL is needed to execute Transfer'' &
+      Automation Studio conectado ao CLP pelo protocolo INA &
+      Conexão refeita em \emph{Online} $\rightarrow$ \emph{Settings} usando ANSL \\
+    Processo sempre em emergência &
+      O programa supunha botão NF, mas a entrada é verdadeira com o botão acionado &
+      Lógica ajustada para \texttt{emergencia := gDI\_Emergencia} \\
+    Água continua saindo com o PI de nível em 0\,\% &
+      O mínimo de 11000 contagens ($\approx 3{,}36$~V) já vence a coluna d'água; o modelo prevê
+      cerca de 8,6~cm em regime &
+      Reduzir \texttt{AO\_BOMBA\_MIN} até a tensão em que a bomba para (no código final permanece
+      em 11000) \\
+    Gráficos de set point e saída sem valores no E3 &
+      Penas com \texttt{ScanValue = 0} só registram pontos quando o valor muda &
+      \texttt{ScanValue} = 1000~ms e \texttt{UseTimeStamp} = False \\
+    Temperatura lida de $-17$~\degC\ e $\approx 150$~\degC &
+      Valores nos extremos da entrada (abaixo de 4~mA e fundo de escala), acompanhando o acionamento
+      e não a dinâmica do processo &
+      Verificação do valor bruto de cada canal no Watch e no I/O Mapping, da fiação e do canal
+      configurado \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+O roteiro de testes adotado foi: (i) conferir, com a planta parada, as entradas digitais e as
+leituras brutas; (ii) acionar e liberar a emergência e verificar o alarme no E3; (iii) conectar o
+supervisório e testar leituras, escrita de set point e liga/desliga; (iv) testar a malha de nível
+e o desligamento acima de 25~cm; (v) testar a malha de temperatura com a bomba desligada e nível
+acima de 12~cm, incluindo os bloqueios por nível, por bomba ligada e por 50~\degC.
+
+% ================================================================ 10
+\section{Conclusão}
+
+O sistema implementado atende aos requisitos da proposta: as duas malhas são controladas por PI
+sintonizados pelo método SIMC a partir dos modelos da planta, todas as condições de segurança são
+garantidas no CLP, independentemente do supervisório, e o Elipse E3 permite ligar e desligar as
+malhas, alterar os set points, acompanhar as variáveis em gráficos e visualizar os alarmes.
+
+A escolha de expor uma única estrutura OPC UA, com os sinais booleanos empacotados em bits,
+manteve a interface em 8 tags, dentro do limite disponível. O simulador da planta incorporado ao
+projeto permitiu validar a lógica e o supervisório antes do acesso ao laboratório. O
+comissionamento mostrou a importância de verificar na planta real as hipóteses de projeto: o tipo
+de contato da emergência, a zona morta da bomba, a leitura dos sensores e a compatibilidade de
+versões das ferramentas.
+
+Como pontos de melhoria, dois aspectos ficaram de fora da versão final:
+\begin{itemize}
+  \item \textbf{Sinal da chave Liga/Desliga do painel:} o sinal da chave Liga/Desliga, lido pelo
+    CLP através do contato do contator geral (DI1 do cartão 1), foi mapeado, mas não é utilizado
+    pela lógica. Seria importante usá-lo para desligar a planta também pelo programa, zerando os
+    comandos das malhas e as saídas sempre que a planta for desligada no painel, de forma análoga
+    ao tratamento da emergência;
+  \item \textbf{Sistema de login no supervisório:} seria interessante implementar no Elipse E3 um
+    sistema de login com diferentes níveis de permissão, por exemplo um perfil de operador, que
+    apenas visualiza as variáveis e reconhece alarmes, e um perfil de engenharia, que pode ligar e
+    desligar as malhas e alterar os set points, aumentando a segurança da operação.
+\end{itemize}
+
+% ================================================================ referências
+\begin{thebibliography}{9}
+  \bibitem{proposta} UNIFEI. \textit{Proposta do trabalho final de ECAC08} e \textit{Modelos dos
+    processos da planta do LCPIC}. Material da disciplina ECAC08, 2026.
+  \bibitem{skogestad} SKOGESTAD, S. Simple analytic rules for model reduction and PID controller
+    tuning. \textit{Journal of Process Control}, v.~13, n.~4, p.~291--309, 2003.
+  \bibitem{br} B\&R INDUSTRIAL AUTOMATION. \textit{Automation Studio Help}: X20CP0483, X20CM8281 e
+    OPC UA.
+  \bibitem{elipse} ELIPSE SOFTWARE. \textit{Manual do Usuário do Elipse E3}: E3Chart, driver OPC UA
+    e alarmes.
+  \bibitem{repo} EQUIPE JZK. \textit{Trabalho-Final-ECAC08-JZK}. Repositório GitHub. Disponível em:
+    \url{https://github.com/zFinamor/Trabalho-Final-ECAC08-JZK}.
+\end{thebibliography}
+
+\end{document}
