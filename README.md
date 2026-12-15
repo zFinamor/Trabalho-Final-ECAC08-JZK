@@ -1,7 +1,7 @@
 # Trabalho Final ECAC08 – Controle de Nível e Temperatura da Planta LCPIC
 
 **Disciplina:** ECAC08 – Práticas de Controle Industrial (UNIFEI)
-**Equipe:** JZK
+**Equipe:** João Vitor Cruz; Kevin Monfredini; Zaqueu Finamore
 **Ferramentas:** B&R Automation Studio 4.10 (CLP X20CP0483) · Elipse E3 6.9 (supervisório) · OPC UA
 
 Este repositório contém o programa do CLP e o supervisório desenvolvidos para controlar
