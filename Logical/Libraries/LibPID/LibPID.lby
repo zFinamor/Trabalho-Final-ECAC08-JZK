@@ -1,0 +1,14 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<?AutomationStudio FileVersion="4.9"?>
+<Library SubType="IEC" xmlns="http://br-automation.co.at/AS/Library">
+  <Files>
+    <File Description="Exported data types">Types.typ</File>
+    <File Description="Exported constants">Constants.var</File>
+    <File Description="Exported functions and function blocks">LibPID.fun</File>
+    <File Description="Implementacao do bloco PID">FB_PID.st</File>
+    <File Description="Funcoes de manipulacao de bits">Bits.st</File>
+  </Files>
+  <Dependencies>
+    <Dependency ObjectName="operator" />
+  </Dependencies>
+</Library>

@@ -1,0 +1,26 @@
+VAR
+	SIM : SimPlanta_typ; (*Interface do simulador (exposta via OPC UA)*)
+	dt : REAL; (*Passo de tempo da planta [s] = TS * Acel*)
+	vBomba : REAL; (*Tensao no inversor [V]*)
+	maResist : REAL; (*Corrente na chave estatica [mA]*)
+	bruto : REAL;
+END_VAR
+(*
+  Modelos do professor (Modelos_dos_processos_da_planta_do_LCPIC.pdf):
+    Nivel:       G(s) = 2,549 / (151 s + 1)    [cm / V]   entrada 0..10 V no inversor
+    Temperatura: G(s) = 19,56 / (6173 s + 1)   [C / mA]   entrada 0..20 mA na chave estatica
+*)
+VAR CONSTANT
+	TS : REAL := 0.1; (*Ciclo da task [s] (Cyclic#4)*)
+	KN : REAL := 2.549; (*Ganho do nivel [cm/V]*)
+	TAUN : REAL := 151.0; (*Constante de tempo do nivel [s]*)
+	KT : REAL := 19.56; (*Ganho da temperatura [graus C/mA]*)
+	TAUT : REAL := 6173.0; (*Constante de tempo da temperatura [s]*)
+	NIVEL_A : REAL := 8.93E-4; (*Mesmas conversoes da task Controle*)
+	NIVEL_B : REAL := 0.183;
+	TEMP_A : REAL := 5.03E-3;
+	TEMP_B : REAL := -15.2;
+	AFULL : REAL := 32767.0; (*Fundo de escala das saidas analogicas*)
+	V_FULL : REAL := 10.0; (*32767 = 10 V no inversor*)
+	MA_FULL : REAL := 20.0; (*32767 = 20 mA na chave estatica*)
+END_VAR

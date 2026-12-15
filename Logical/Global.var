@@ -1,0 +1,16 @@
+(*
+  Variaveis globais de I/O - mapeadas aos canais em Physical\Config1\X20CP0483\IoMap.iom
+*)
+VAR
+	(* ===== Cartao 1 - X20CM8281 - Temperatura ===== *)
+	gDI_ContatorGeral : BOOL; (*DI1 - contato do contator geral (mapeado conforme a proposta; nao usado na logica)*)
+	gDI_Emergencia : BOOL; (*DI2 - contato do botao de emergencia (NF: FALSE = acionado)*)
+	gAI_Temperatura : INT; (*AI 4..20 mA - temperatura da agua (valor bruto)*)
+	gAO_ChaveEstatica : INT; (*AO 0..20 mA - chave estatica PWM da resistencia (0..32767)*)
+	(* ===== Cartao 2 - X20CM8281a - Nivel ===== *)
+	gDO_HabilitaInversor : BOOL; (*DO1 - habilita inversor da bomba*)
+	gAI_Nivel : INT; (*AI 4..20 mA - sensor de nivel (valor bruto)*)
+	gAO_Inversor : INT; (*AO 0..10 V - comando de velocidade do inversor (0..32767)*)
+	(* ===== Cartao 3 - X20CM8281b - Fluxo ===== *)
+	gAI_Fluxo : INT; (*AI 4..20 mA - sensor de fluxo (mapeado conforme a proposta; nao usado na logica)*)
+END_VAR

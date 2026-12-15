@@ -1,0 +1,10 @@
+# Arquivos gerados pelo Automation Studio (build, diagnostico, sessao)
+Temp/
+Binaries/
+Diagnosis/
+*.isopen
+*.set
+
+# Arquivos temporarios do Elipse E3
+*.bak
+*.tmp

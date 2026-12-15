@@ -1,0 +1,10 @@
+VAR_CONFIG
+	::gDI_ContatorGeral AT %IX."X20CM8281".DigitalInput01;
+	::gDI_Emergencia AT %IX."X20CM8281".DigitalInput02;
+	::gAI_Temperatura AT %IW."X20CM8281".AnalogInput01;
+	::gAO_ChaveEstatica AT %QW."X20CM8281".AnalogOutput01;
+	::gDO_HabilitaInversor AT %QX."X20CM8281a".DigitalOutput01;
+	::gAI_Nivel AT %IW."X20CM8281a".AnalogInput01;
+	::gAO_Inversor AT %QW."X20CM8281a".AnalogOutput01;
+	::gAI_Fluxo AT %IW."X20CM8281b".AnalogInput01;
+END_VAR
